@@ -1,0 +1,471 @@
+:root {
+  --bg: #f4efe6;
+  --bg-strong: #fffdf8;
+  --surface: rgba(255, 252, 246, 0.76);
+  --surface-strong: rgba(255, 252, 246, 0.94);
+  --line: #d7dfdc;
+  --line-strong: #b8c6c4;
+  --text: #1f2926;
+  --muted: #5e6d6a;
+  --accent-a: #0b7285;
+  --accent-a-soft: rgba(11, 114, 133, 0.12);
+  --accent-b: #c65d3a;
+  --accent-b-soft: rgba(198, 93, 58, 0.12);
+  --accent-mix: #8a6b39;
+  --accent-overlap: rgba(41, 105, 85, 0.2);
+  --shadow: 0 18px 44px rgba(38, 45, 41, 0.08);
+  font-family: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top left, rgba(11, 114, 133, 0.12), transparent 28%),
+    radial-gradient(circle at top right, rgba(198, 93, 58, 0.11), transparent 24%),
+    linear-gradient(180deg, #f8f4ed 0%, #f1ece3 100%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.app-shell {
+  width: min(1320px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.4rem 0 2rem;
+}
+
+.panel {
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  gap: 1.25rem;
+  align-items: start;
+  padding: 1.5rem;
+}
+
+.hero-copy h1 {
+  margin: 0.1rem 0 0.5rem;
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent-a);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.lede {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.formula-card {
+  padding: 1.1rem 1.2rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(250, 246, 238, 0.86));
+  border: 1px solid rgba(215, 223, 220, 0.9);
+}
+
+.formula-label {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.formula-text {
+  margin: 0 0 0.45rem;
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+
+.formula-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  gap: 1.2rem;
+  margin-top: 1.2rem;
+}
+
+.sidebar,
+.plots {
+  display: grid;
+  gap: 1.2rem;
+}
+
+.controls-panel,
+.metrics-panel,
+.plots > .panel {
+  padding: 1.2rem;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.panel-header p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.legend-a {
+  background: var(--accent-a-soft);
+  color: var(--accent-a);
+}
+
+.legend-b {
+  background: var(--accent-b-soft);
+  color: var(--accent-b);
+}
+
+.legend-overlap {
+  background: rgba(41, 105, 85, 0.12);
+  color: #2a6955;
+}
+
+.legend-ellipse {
+  background: rgba(139, 151, 149, 0.16);
+  color: #5e6d6a;
+}
+
+.legend-mix {
+  background: rgba(176, 126, 63, 0.14);
+  color: var(--accent-mix);
+}
+
+.mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.mode-button {
+  border: 1px solid rgba(184, 198, 196, 0.9);
+  border-radius: 999px;
+  padding: 0.65rem 0.8rem;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.mode-button.active {
+  background: var(--text);
+  color: white;
+  border-color: var(--text);
+}
+
+.mode-button:hover {
+  transform: translateY(-1px);
+}
+
+.control-groups {
+  display: grid;
+  gap: 1rem;
+}
+
+.control-group {
+  padding-top: 0.2rem;
+}
+
+.control-group-title {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.control-stack {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 1.1rem;
+}
+
+.control-row {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.control-label-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.control-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent-a);
+}
+
+.reset-button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.65rem 0.9rem;
+  background: var(--text);
+  color: white;
+  cursor: pointer;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+
+.reset-button:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.panel-footnote,
+.metric-description {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.metric-sections {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.metric-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.metric-section-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.metric-card {
+  padding: 0.9rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(248, 243, 234, 0.82));
+  border: 1px solid rgba(215, 223, 220, 0.85);
+}
+
+.metric-label,
+.metric-suffix {
+  margin: 0;
+}
+
+.metric-label {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.metric-value {
+  margin: 0.45rem 0 0.15rem;
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.metric-suffix {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.plot-frame {
+  margin-top: 0.95rem;
+  border-radius: 20px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 251, 244, 0.92)),
+    linear-gradient(180deg, transparent, rgba(11, 114, 133, 0.03));
+  border: 1px solid rgba(215, 223, 220, 0.85);
+}
+
+.comparison-panel {
+  padding: 1.2rem;
+}
+
+.comparison-stack {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1rem;
+}
+
+.comparison-row {
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(248, 243, 234, 0.8));
+  border: 1px solid rgba(215, 223, 220, 0.85);
+}
+
+.comparison-header-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.comparison-label,
+.comparison-note,
+.comparison-value {
+  margin: 0;
+}
+
+.comparison-label {
+  font-weight: 700;
+}
+
+.comparison-note {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.comparison-value {
+  font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 1.15rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.comparison-track {
+  height: 0.6rem;
+  margin-top: 0.8rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(182, 196, 195, 0.32);
+}
+
+.comparison-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 320ms ease;
+}
+
+.plot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 980px) {
+  .hero,
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+
+  .plot-legend {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    width: min(100% - 1rem, 1320px);
+    padding-top: 0.6rem;
+    padding-bottom: 1rem;
+  }
+
+  .hero,
+  .controls-panel,
+  .metrics-panel,
+  .plots > .panel {
+    padding: 1rem;
+  }
+
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-header {
+    flex-direction: column;
+  }
+
+  .comparison-header-row {
+    flex-direction: column;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(2.2rem, 13vw, 3.2rem);
+  }
+}
