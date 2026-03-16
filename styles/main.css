@@ -334,6 +334,36 @@ input[type='range'] {
   margin: 0;
 }
 
+.metric-card-button {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.metric-card-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(184, 198, 196, 1);
+}
+
+.metric-card-button:focus-visible {
+  outline: 2px solid rgba(11, 114, 133, 0.35);
+  outline-offset: 3px;
+}
+
+.metric-card-active {
+  border-color: rgba(11, 114, 133, 0.28);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.98), rgba(239, 247, 247, 0.9)),
+    linear-gradient(135deg, rgba(11, 114, 133, 0.06), transparent 60%);
+  box-shadow: 0 10px 22px rgba(31, 41, 38, 0.08);
+}
+
 .metric-label {
   color: var(--muted);
   line-height: 1.4;
@@ -349,6 +379,65 @@ input[type='range'] {
 .metric-suffix {
   color: var(--muted);
   font-size: 0.88rem;
+}
+
+.metric-explainer {
+  margin-top: 1rem;
+  padding: 1rem 1.05rem;
+  border-radius: 18px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.98), rgba(246, 243, 236, 0.92)),
+    linear-gradient(135deg, rgba(11, 114, 133, 0.06), transparent 55%);
+  border: 1px solid rgba(215, 223, 220, 0.9);
+}
+
+.metric-explainer-header {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.metric-explainer-kicker,
+.metric-explainer-title,
+.metric-explainer-suffix,
+.metric-explainer-body,
+.metric-explainer-origin,
+.metric-explainer-origin-label {
+  margin: 0;
+}
+
+.metric-explainer-kicker {
+  color: var(--accent-a);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.metric-explainer-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.metric-explainer-suffix {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.metric-explainer-body {
+  margin-top: 0.75rem;
+  line-height: 1.6;
+}
+
+.metric-explainer-origin {
+  margin-top: 0.55rem;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 0.88rem;
+}
+
+.metric-explainer-origin-label {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .plot-frame {

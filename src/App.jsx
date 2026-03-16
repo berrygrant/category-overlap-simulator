@@ -230,13 +230,15 @@ function compressPositiveMetric(value) {
   return value / (1 + value);
 }
 
-function createMetric(key, label, value, formatter, suffix) {
+function createMetric(key, label, value, formatter, suffix, description, origin) {
   return {
     key,
     label,
     value,
     formatter,
     suffix,
+    description,
+    origin,
   };
 }
 
@@ -362,13 +364,23 @@ export default function App() {
       {
         title: 'Core metrics',
         metrics: [
-          createMetric('jsd', 'Jensen-Shannon divergence', jsd, (value) => value.toFixed(3), 'bits'),
+          createMetric(
+            'jsd',
+            'Jensen-Shannon divergence',
+            jsd,
+            (value) => value.toFixed(3),
+            'bits',
+            'Measures how different the full category distributions are. Zero means the distributions are identical.',
+            'Information theory; here it is computed with phonJSD-style pooled discrete KDE masses.',
+          ),
           createMetric(
             'overlap',
             'Overlap coefficient',
             overlapCoefficient,
             (value) => value.toFixed(3),
             'shared mass',
+            'Measures how much probability mass the two categories share. One means complete overlap.',
+            'Distribution overlap literature; implemented here as sum(min(p, q)) on normalized pooled masses.',
           ),
           createMetric(
             'mean-diff',
@@ -376,8 +388,18 @@ export default function App() {
             meanDifference,
             (value) => value.toFixed(2),
             'units',
+            'Reports the raw shift between the two category centers on the 1D phonetic dimension.',
+            'Descriptive statistics; computed directly from the two sample means.',
           ),
-          createMetric("cohens-d", "Cohen's d", cohensD, (value) => value.toFixed(2), 'effect size'),
+          createMetric(
+            "cohens-d",
+            "Cohen's d",
+            cohensD,
+            (value) => value.toFixed(2),
+            'effect size',
+            'Standardizes the mean difference by pooled within-category spread so separation is comparable across scales.',
+            'Classical effect-size statistic from behavioral and experimental research.',
+          ),
         ],
       },
       {
@@ -389,6 +411,8 @@ export default function App() {
             euclideanDistance,
             (value) => value.toFixed(2),
             'mean separation',
+            'Measures the absolute distance between category means on the raw measurement scale.',
+            'Geometry; straight-line distance in the observed 1D space.',
           ),
           createMetric(
             'mahal',
@@ -396,6 +420,8 @@ export default function App() {
             mahalanobisDistance,
             (value) => value.toFixed(3),
             'overall covariance',
+            'Scales mean separation by overall spread, so large diffuse categories count as less distinct than tight ones.',
+            'Multivariate statistics and discriminant analysis; the 1D case reduces to pooled-variance standardization.',
           ),
           createMetric(
             'pillai',
@@ -403,6 +429,8 @@ export default function App() {
             pillaiTrace,
             (value) => value.toFixed(3),
             '1D MANOVA analogue',
+            'Summarizes how much of the total variance is attributable to category membership.',
+            'MANOVA and ANOVA family; here expressed as the univariate trace analogue.',
           ),
           createMetric(
             'bhatt',
@@ -410,6 +438,8 @@ export default function App() {
             bhattacharyyaDistance,
             (value) => value.toFixed(3),
             'normal approximation',
+            'Combines mean separation and spread mismatch into a single approximation of distributional distinctness.',
+            'Statistical classification and information geometry; implemented here with a Gaussian approximation.',
           ),
         ],
       },
@@ -588,13 +618,23 @@ export default function App() {
       {
         title: 'Core metrics',
         metrics: [
-          createMetric('jsd-2d', 'Jensen-Shannon divergence', jsd, (value) => value.toFixed(3), 'bits'),
+          createMetric(
+            'jsd-2d',
+            'Jensen-Shannon divergence',
+            jsd,
+            (value) => value.toFixed(3),
+            'bits',
+            'Measures how different the full 2D category distributions are across vowel space. Zero means identical distributions.',
+            'Information theory; here it is computed from pooled-point bivariate KDE masses in a phonJSD-compatible style.',
+          ),
           createMetric(
             'overlap-2d',
             'Overlap coefficient',
             overlapCoefficient,
             (value) => value.toFixed(3),
             'shared mass',
+            'Measures how much 2D probability mass the categories share in the vowel space.',
+            'Distribution overlap literature; implemented here as shared normalized mass on pooled evaluation points.',
           ),
           createMetric(
             'euclidean-2d',
@@ -602,6 +642,8 @@ export default function App() {
             euclideanDistance,
             (value) => value.toFixed(2),
             'Euclidean',
+            'Measures the straight-line distance between the two vowel centroids.',
+            'Geometry; Euclidean distance between the two 2D means.',
           ),
           createMetric(
             'mahal-2d',
@@ -609,6 +651,8 @@ export default function App() {
             mahalanobisDistance,
             (value) => value.toFixed(3),
             'pooled 2x2 covariance',
+            'Measures centroid separation after accounting for ellipse size, orientation, and correlation structure.',
+            'Multivariate statistics and discriminant analysis using pooled 2x2 covariance.',
           ),
         ],
       },
@@ -621,6 +665,8 @@ export default function App() {
             pillaiTrace,
             (value) => value.toFixed(3),
             '2D MANOVA trace',
+            'Summarizes how much multivariate variance in the vowel space is explained by category membership.',
+            'MANOVA literature; computed from between- and within-category scatter matrices.',
           ),
           createMetric(
             'bhatt-2d',
@@ -628,6 +674,8 @@ export default function App() {
             bhattacharyyaDistance,
             (value) => value.toFixed(3),
             'normal approximation',
+            'Approximates distributional separation using both centroid differences and covariance mismatch.',
+            'Statistical classification and information geometry under a Gaussian approximation.',
           ),
           createMetric(
             'f2-shift',
@@ -635,6 +683,8 @@ export default function App() {
             meanDifferenceX,
             (value) => value.toFixed(2),
             'B - A',
+            'Reports the raw horizontal shift between category centroids in the vowel space.',
+            'Descriptive acoustic summary from the mean F2-like coordinates.',
           ),
           createMetric(
             'f1-shift',
@@ -642,6 +692,8 @@ export default function App() {
             meanDifferenceY,
             (value) => value.toFixed(2),
             'B - A',
+            'Reports the raw vertical shift between category centroids in the vowel space.',
+            'Descriptive acoustic summary from the mean F1-like coordinates.',
           ),
         ],
       },

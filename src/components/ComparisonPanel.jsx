@@ -45,7 +45,8 @@ export default function ComparisonPanel({ rows }) {
 
       <p className="panel-footnote">
         The bars use monotonic rescaling so unlike metrics can be compared within the current
-        view. They preserve ordering, not shared units.
+        view. They preserve ordering, not shared units. Definitions and metric families are shown
+        in the Metrics panel.
       </p>
     </section>
   );
