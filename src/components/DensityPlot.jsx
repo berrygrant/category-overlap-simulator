@@ -20,7 +20,40 @@ function styleAxis(axisGroup) {
     .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif');
 }
 
-export default function DensityPlot({ grid, densityA, densityB, overlap, meanA, meanB }) {
+function nearestDensityValue(grid, density, xValue) {
+  let bestIndex = 0;
+  let smallestDistance = Infinity;
+
+  for (let index = 0; index < grid.length; index += 1) {
+    const distance = Math.abs(grid[index] - xValue);
+
+    if (distance < smallestDistance) {
+      smallestDistance = distance;
+      bestIndex = index;
+    }
+  }
+
+  return density[bestIndex] ?? 0;
+}
+
+function clampValue(value, minimum, maximum) {
+  return Math.min(Math.max(value, minimum), maximum);
+}
+
+export default function DensityPlot({
+  grid,
+  densityA,
+  densityB,
+  overlap,
+  meanA,
+  meanB,
+  varianceA,
+  varianceB,
+  onDragMeanA,
+  onDragMeanB,
+  onDragVarianceA,
+  onDragVarianceB,
+}) {
   const svgRef = useRef(null);
 
   useEffect(() => {
@@ -32,6 +65,7 @@ export default function DensityPlot({ grid, densityA, densityB, overlap, meanA, 
       .scaleLinear()
       .domain(d3.extent(grid))
       .range([MARGIN.left, MARGIN.left + plottingWidth]);
+    const [domainMin = -1, domainMax = 1] = xScale.domain();
 
     const maxY = d3.max([...densityA, ...densityB]) ?? 1;
     const yScale = d3
@@ -52,9 +86,50 @@ export default function DensityPlot({ grid, densityA, densityB, overlap, meanA, 
       x: xValue,
       y: overlap[index],
     }));
+    const handleSeries = [
+      {
+        key: 'mean-a',
+        x: meanA,
+        y: nearestDensityValue(grid, densityA, meanA),
+        color: '#0b7285',
+        kind: 'center',
+        cursor: 'grab',
+        onDrag: onDragMeanA,
+      },
+      {
+        key: 'edge-a',
+        x: meanA + Math.sqrt(varianceA),
+        y: nearestDensityValue(grid, densityA, meanA + Math.sqrt(varianceA)),
+        color: '#0b7285',
+        kind: 'edge',
+        cursor: 'ew-resize',
+        onDrag: onDragVarianceA,
+        anchor: meanA,
+      },
+      {
+        key: 'mean-b',
+        x: meanB,
+        y: nearestDensityValue(grid, densityB, meanB),
+        color: '#c65d3a',
+        kind: 'center',
+        cursor: 'grab',
+        onDrag: onDragMeanB,
+      },
+      {
+        key: 'edge-b',
+        x: meanB + Math.sqrt(varianceB),
+        y: nearestDensityValue(grid, densityB, meanB + Math.sqrt(varianceB)),
+        color: '#c65d3a',
+        kind: 'edge',
+        cursor: 'ew-resize',
+        onDrag: onDragVarianceB,
+        anchor: meanB,
+      },
+    ];
 
-    const transition = svg.transition().duration(320).ease(d3.easeCubicOut);
     const root = svg.selectAll('.density-root').data([null]).join('g').attr('class', 'density-root');
+    root.selectAll('*').interrupt();
+    const transition = d3.transition().duration(180).ease(d3.easeCubicOut);
 
     const xAxis = root
       .selectAll('.x-axis')
@@ -163,7 +238,51 @@ export default function DensityPlot({ grid, densityA, densityB, overlap, meanA, 
       .attr('x2', (datum) => xScale(datum.value))
       .attr('y1', yScale(0))
       .attr('y2', MARGIN.top);
-  }, [densityA, densityB, grid, meanA, meanB, overlap]);
+
+    const handleSelection = root
+      .selectAll('.interactive-handle')
+      .data(handleSeries, (datum) => datum.key)
+      .join('circle')
+      .attr('class', (datum) => `interactive-handle interactive-handle-${datum.kind}`)
+      .attr('r', (datum) => (datum.kind === 'center' ? 7 : 6))
+      .attr('fill', '#fffdf8')
+      .attr('stroke-width', 2.5)
+      .style('cursor', (datum) => datum.cursor)
+      .style('touch-action', 'none')
+      .call(
+        d3
+          .drag()
+          .on('drag', (event, datum) => {
+            const [pointerX] = d3.pointer(event, svg.node());
+            const nextX = clampValue(xScale.invert(pointerX), domainMin, domainMax);
+
+            if (datum.kind === 'edge') {
+              datum.onDrag(clampValue(nextX, datum.anchor + Math.sqrt(0.2), domainMax));
+            } else {
+              datum.onDrag(nextX);
+            }
+          }),
+      );
+
+    handleSelection
+      .transition(transition)
+      .attr('stroke', (datum) => datum.color)
+      .attr('cx', (datum) => xScale(datum.x))
+      .attr('cy', (datum) => yScale(datum.y));
+  }, [
+    densityA,
+    densityB,
+    grid,
+    meanA,
+    meanB,
+    onDragMeanA,
+    onDragMeanB,
+    onDragVarianceA,
+    onDragVarianceB,
+    overlap,
+    varianceA,
+    varianceB,
+  ]);
 
   return (
     <div className="plot-frame">

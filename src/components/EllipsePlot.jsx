@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as d3 from 'd3';
-import { covarianceEllipsePoints } from '../utils/stats.js';
+import { covarianceEllipsePoints, ellipseAxisVectors } from '../utils/stats.js';
 
 const WIDTH = 760;
 const HEIGHT = 420;
@@ -37,6 +37,10 @@ function paddedExtent(values) {
   return [extent[0] - span * 0.1, extent[1] + span * 0.1];
 }
 
+function clampValue(value, minimum, maximum) {
+  return Math.min(Math.max(value, minimum), maximum);
+}
+
 export default function EllipsePlot({
   samplesA,
   samplesB,
@@ -44,6 +48,12 @@ export default function EllipsePlot({
   meanB,
   covarianceA,
   covarianceB,
+  onDragCenterA,
+  onDragCenterB,
+  onDragMajorA,
+  onDragMajorB,
+  onDragMinorA,
+  onDragMinorB,
 }) {
   const svgRef = useRef(null);
 
@@ -53,9 +63,93 @@ export default function EllipsePlot({
     const plottingHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
     const ellipseA = covarianceEllipsePoints(meanA, covarianceA);
     const ellipseB = covarianceEllipsePoints(meanB, covarianceB);
+    const axisA = ellipseAxisVectors(covarianceA);
+    const axisB = ellipseAxisVectors(covarianceB);
     const plottedSamplesA = subsample(samplesA);
     const plottedSamplesB = subsample(samplesB);
     const plotPoints = [...plottedSamplesA, ...plottedSamplesB, ...ellipseA, ...ellipseB];
+    const handleData = [
+      {
+        key: 'center-a',
+        x: meanA.x,
+        y: meanA.y,
+        color: '#0b7285',
+        kind: 'center',
+        cursor: 'grab',
+        onDrag: onDragCenterA,
+      },
+      {
+        key: 'major-a',
+        x: meanA.x + axisA.major.x,
+        y: meanA.y + axisA.major.y,
+        color: '#0b7285',
+        kind: 'edge',
+        cursor: 'grab',
+        onDrag: onDragMajorA,
+      },
+      {
+        key: 'minor-a',
+        x: meanA.x + axisA.minor.x,
+        y: meanA.y + axisA.minor.y,
+        color: '#0b7285',
+        kind: 'edge',
+        cursor: 'grab',
+        onDrag: onDragMinorA,
+      },
+      {
+        key: 'center-b',
+        x: meanB.x,
+        y: meanB.y,
+        color: '#c65d3a',
+        kind: 'center',
+        cursor: 'grab',
+        onDrag: onDragCenterB,
+      },
+      {
+        key: 'major-b',
+        x: meanB.x + axisB.major.x,
+        y: meanB.y + axisB.major.y,
+        color: '#c65d3a',
+        kind: 'edge',
+        cursor: 'grab',
+        onDrag: onDragMajorB,
+      },
+      {
+        key: 'minor-b',
+        x: meanB.x + axisB.minor.x,
+        y: meanB.y + axisB.minor.y,
+        color: '#c65d3a',
+        kind: 'edge',
+        cursor: 'grab',
+        onDrag: onDragMinorB,
+      },
+    ];
+    const axisGuides = [
+      {
+        key: 'guide-major-a',
+        from: meanA,
+        to: { x: meanA.x + axisA.major.x, y: meanA.y + axisA.major.y },
+        color: '#0b7285',
+      },
+      {
+        key: 'guide-minor-a',
+        from: meanA,
+        to: { x: meanA.x + axisA.minor.x, y: meanA.y + axisA.minor.y },
+        color: '#0b7285',
+      },
+      {
+        key: 'guide-major-b',
+        from: meanB,
+        to: { x: meanB.x + axisB.major.x, y: meanB.y + axisB.major.y },
+        color: '#c65d3a',
+      },
+      {
+        key: 'guide-minor-b',
+        from: meanB,
+        to: { x: meanB.x + axisB.minor.x, y: meanB.y + axisB.minor.y },
+        color: '#c65d3a',
+      },
+    ];
     const xScale = d3
       .scaleLinear()
       .domain(paddedExtent(plotPoints.map((point) => point.x)))
@@ -64,9 +158,12 @@ export default function EllipsePlot({
       .scaleLinear()
       .domain(paddedExtent(plotPoints.map((point) => point.y)))
       .range([MARGIN.top + plottingHeight, MARGIN.top]);
+    const [xMin = -1, xMax = 1] = xScale.domain();
+    const [yMin = -1, yMax = 1] = yScale.domain();
 
-    const transition = svg.transition().duration(320).ease(d3.easeCubicOut);
     const root = svg.selectAll('.ellipse-root').data([null]).join('g').attr('class', 'ellipse-root');
+    root.selectAll('*').interrupt();
+    const transition = d3.transition().duration(180).ease(d3.easeCubicOut);
 
     const xAxis = root
       .selectAll('.x-axis')
@@ -134,6 +231,21 @@ export default function EllipsePlot({
       .attr('stroke-width', 1.5)
       .transition(transition)
       .attr('d', linkLineGenerator);
+
+    root
+      .selectAll('.axis-guide')
+      .data(axisGuides, (datum) => datum.key)
+      .join('line')
+      .attr('class', 'axis-guide')
+      .attr('stroke-dasharray', '4 4')
+      .attr('stroke-width', 1.4)
+      .attr('opacity', 0.65)
+      .transition(transition)
+      .attr('stroke', (datum) => datum.color)
+      .attr('x1', (datum) => xScale(datum.from.x))
+      .attr('y1', (datum) => yScale(datum.from.y))
+      .attr('x2', (datum) => xScale(datum.to.x))
+      .attr('y2', (datum) => yScale(datum.to.y));
 
     root
       .selectAll('.sample-a')
@@ -220,7 +332,48 @@ export default function EllipsePlot({
       .transition(transition)
       .attr('cx', (datum) => xScale(datum.x))
       .attr('cy', (datum) => yScale(datum.y));
-  }, [covarianceA, covarianceB, meanA, meanB, samplesA, samplesB]);
+
+    const handleSelection = root
+      .selectAll('.interactive-handle')
+      .data(handleData, (datum) => datum.key)
+      .join('circle')
+      .attr('class', (datum) => `interactive-handle interactive-handle-${datum.kind}`)
+      .attr('r', (datum) => (datum.kind === 'center' ? 7 : 6))
+      .attr('fill', '#fffdf8')
+      .attr('stroke-width', 2.5)
+      .style('cursor', (datum) => datum.cursor)
+      .style('touch-action', 'none')
+      .call(
+        d3
+          .drag()
+          .on('drag', (event, datum) => {
+            const [pointerX, pointerY] = d3.pointer(event, svg.node());
+            datum.onDrag({
+              x: clampValue(xScale.invert(pointerX), xMin, xMax),
+              y: clampValue(yScale.invert(pointerY), yMin, yMax),
+            });
+          }),
+      );
+
+    handleSelection
+      .transition(transition)
+      .attr('stroke', (datum) => datum.color)
+      .attr('cx', (datum) => xScale(datum.x))
+      .attr('cy', (datum) => yScale(datum.y));
+  }, [
+    covarianceA,
+    covarianceB,
+    meanA,
+    meanB,
+    onDragCenterA,
+    onDragCenterB,
+    onDragMajorA,
+    onDragMajorB,
+    onDragMinorA,
+    onDragMinorB,
+    samplesA,
+    samplesB,
+  ]);
 
   return (
     <div className="plot-frame">

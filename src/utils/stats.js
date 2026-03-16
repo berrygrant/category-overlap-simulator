@@ -323,6 +323,42 @@ export function covarianceEllipsePoints(
   });
 }
 
+export function ellipseAxisVectors(covariance, radiusScale = Math.sqrt(5.991)) {
+  const { lambda1, lambda2, angle } = ellipseDecomposition(covariance);
+  const majorRadius = Math.sqrt(lambda1) * radiusScale;
+  const minorRadius = Math.sqrt(lambda2) * radiusScale;
+
+  return {
+    major: {
+      x: majorRadius * Math.cos(angle),
+      y: majorRadius * Math.sin(angle),
+    },
+    minor: {
+      x: -minorRadius * Math.sin(angle),
+      y: minorRadius * Math.cos(angle),
+    },
+  };
+}
+
+export function covarianceFromEllipseAxes(
+  majorAxisVector,
+  minorAxisVector,
+  radiusScale = Math.sqrt(5.991),
+) {
+  const scale = radiusScale * radiusScale;
+
+  return [
+    [
+      (majorAxisVector.x * majorAxisVector.x + minorAxisVector.x * minorAxisVector.x) / scale,
+      (majorAxisVector.x * majorAxisVector.y + minorAxisVector.x * minorAxisVector.y) / scale,
+    ],
+    [
+      (majorAxisVector.x * majorAxisVector.y + minorAxisVector.x * minorAxisVector.y) / scale,
+      (majorAxisVector.y * majorAxisVector.y + minorAxisVector.y * minorAxisVector.y) / scale,
+    ],
+  ];
+}
+
 export function integrateOnGrid(grid, values) {
   if (grid.length < 2 || values.length !== grid.length) {
     return 0;

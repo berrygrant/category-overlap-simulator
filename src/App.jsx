@@ -28,11 +28,11 @@ import {
   computeMixtureSummary2D,
   computePillaiTrace1D,
   computePillaiTrace2D,
-  covarianceMatrix2D,
+  covarianceFromEllipseAxes,
   createEvaluationGrid,
+  ellipseAxisVectors,
   generateBivariateGaussianSample,
   generateGaussianSample,
-  meanPoint2D,
   normalizeDiscreteMass,
 } from './utils/stats.js';
 
@@ -49,6 +49,166 @@ const DEFAULT_PARAMETERS = {
   correlationB: 0.4,
   sampleSize: 240,
 };
+
+const PARAMETER_LIMITS = {
+  mean: { min: -4, max: 4 },
+  variance: { min: 0.2, max: 4 },
+  correlation: { min: -0.85, max: 0.85 },
+};
+
+const DISTRIBUTION_KEYS = {
+  A: {
+    meanX: 'meanA',
+    meanY: 'meanAY',
+    varianceX: 'varianceA',
+    varianceY: 'varianceAY',
+    correlation: 'correlationA',
+  },
+  B: {
+    meanX: 'meanB',
+    meanY: 'meanBY',
+    varianceX: 'varianceB',
+    varianceY: 'varianceBY',
+    correlation: 'correlationB',
+  },
+};
+
+const ELLIPSE_RADIUS_SCALE = Math.sqrt(5.991);
+const MIN_ELLIPSE_HANDLE_LENGTH =
+  Math.sqrt(PARAMETER_LIMITS.variance.min) * ELLIPSE_RADIUS_SCALE;
+
+function clamp(value, minimum, maximum) {
+  return Math.min(Math.max(value, minimum), maximum);
+}
+
+function vectorLength(vector) {
+  return Math.hypot(vector.x, vector.y);
+}
+
+function normalizeVector(vector, fallback) {
+  const length = vectorLength(vector);
+
+  if (length < 1e-6) {
+    return fallback;
+  }
+
+  return {
+    x: vector.x / length,
+    y: vector.y / length,
+  };
+}
+
+function scaleVector(vector, scale) {
+  return {
+    x: vector.x * scale,
+    y: vector.y * scale,
+  };
+}
+
+function dotProduct(left, right) {
+  return left.x * right.x + left.y * right.y;
+}
+
+function perpendicularVector(vector) {
+  return {
+    x: -vector.y,
+    y: vector.x,
+  };
+}
+
+function buildCovarianceFromParameters(varianceX, varianceY, correlation) {
+  const safeVarianceX = clamp(
+    varianceX,
+    PARAMETER_LIMITS.variance.min,
+    PARAMETER_LIMITS.variance.max,
+  );
+  const safeVarianceY = clamp(
+    varianceY,
+    PARAMETER_LIMITS.variance.min,
+    PARAMETER_LIMITS.variance.max,
+  );
+  const safeCorrelation = clamp(
+    correlation,
+    PARAMETER_LIMITS.correlation.min,
+    PARAMETER_LIMITS.correlation.max,
+  );
+  const covariance = safeCorrelation * Math.sqrt(safeVarianceX * safeVarianceY);
+
+  return [
+    [safeVarianceX, covariance],
+    [covariance, safeVarianceY],
+  ];
+}
+
+function covarianceToParameterValues(covariance) {
+  const varianceX = clamp(
+    covariance[0][0],
+    PARAMETER_LIMITS.variance.min,
+    PARAMETER_LIMITS.variance.max,
+  );
+  const varianceY = clamp(
+    covariance[1][1],
+    PARAMETER_LIMITS.variance.min,
+    PARAMETER_LIMITS.variance.max,
+  );
+  const denominator = Math.sqrt(Math.max(varianceX * varianceY, 1e-6));
+  const correlation = clamp(
+    covariance[0][1] / denominator,
+    PARAMETER_LIMITS.correlation.min,
+    PARAMETER_LIMITS.correlation.max,
+  );
+
+  return {
+    varianceX,
+    varianceY,
+    correlation,
+  };
+}
+
+function updateMajorAxisCovariance(currentCovariance, meanPoint, dragPoint) {
+  const { major, minor } = ellipseAxisVectors(currentCovariance, ELLIPSE_RADIUS_SCALE);
+  const fallbackDirection = normalizeVector(major, { x: 1, y: 0 });
+  const draggedVector = {
+    x: dragPoint.x - meanPoint.x,
+    y: dragPoint.y - meanPoint.y,
+  };
+  const majorDirection = normalizeVector(draggedVector, fallbackDirection);
+  const majorLength = Math.max(vectorLength(draggedVector), MIN_ELLIPSE_HANDLE_LENGTH);
+  const perpendicular = perpendicularVector(majorDirection);
+  const minorSign = dotProduct(minor, perpendicular) >= 0 ? 1 : -1;
+  const minorLength = Math.max(vectorLength(minor), MIN_ELLIPSE_HANDLE_LENGTH);
+
+  return covarianceFromEllipseAxes(
+    scaleVector(majorDirection, majorLength),
+    scaleVector(perpendicular, minorSign * minorLength),
+    ELLIPSE_RADIUS_SCALE,
+  );
+}
+
+function updateMinorAxisCovariance(currentCovariance, meanPoint, dragPoint) {
+  const { major, minor } = ellipseAxisVectors(currentCovariance, ELLIPSE_RADIUS_SCALE);
+  const majorDirection = normalizeVector(major, { x: 1, y: 0 });
+  const perpendicular = perpendicularVector(majorDirection);
+  const draggedVector = {
+    x: dragPoint.x - meanPoint.x,
+    y: dragPoint.y - meanPoint.y,
+  };
+  const projectedLength = dotProduct(draggedVector, perpendicular);
+  const sign =
+    Math.abs(projectedLength) < 1e-6
+      ? dotProduct(minor, perpendicular) >= 0
+        ? 1
+        : -1
+      : Math.sign(projectedLength);
+  const minorLength = Math.max(Math.abs(projectedLength), MIN_ELLIPSE_HANDLE_LENGTH);
+  const majorLength = Math.max(vectorLength(major), MIN_ELLIPSE_HANDLE_LENGTH);
+
+  return covarianceFromEllipseAxes(
+    scaleVector(majorDirection, majorLength),
+    scaleVector(perpendicular, sign * minorLength),
+    ELLIPSE_RADIUS_SCALE,
+  );
+}
 
 function describeDivergence(jsd, overlapCoefficient) {
   if (jsd < 0.08 && overlapCoefficient > 0.78) {
@@ -83,6 +243,71 @@ function createMetric(key, label, value, formatter, suffix) {
 export default function App() {
   const [analysisMode, setAnalysisMode] = useState('1d');
   const [parameters, setParameters] = useState(DEFAULT_PARAMETERS);
+
+  function handle1DCenterDrag(distribution, nextMean) {
+    const key = DISTRIBUTION_KEYS[distribution].meanX;
+
+    setParameters((previous) => ({
+      ...previous,
+      [key]: clamp(nextMean, PARAMETER_LIMITS.mean.min, PARAMETER_LIMITS.mean.max),
+    }));
+  }
+
+  function handle1DEdgeDrag(distribution, nextEdgeX) {
+    const keys = DISTRIBUTION_KEYS[distribution];
+
+    setParameters((previous) => {
+      const mean = previous[keys.meanX];
+      const nextVariance = clamp(
+        Math.abs(nextEdgeX - mean) ** 2,
+        PARAMETER_LIMITS.variance.min,
+        PARAMETER_LIMITS.variance.max,
+      );
+
+      return {
+        ...previous,
+        [keys.varianceX]: nextVariance,
+      };
+    });
+  }
+
+  function handle2DCenterDrag(distribution, nextCenterPoint) {
+    const keys = DISTRIBUTION_KEYS[distribution];
+
+    setParameters((previous) => ({
+      ...previous,
+      [keys.meanX]: clamp(nextCenterPoint.x, PARAMETER_LIMITS.mean.min, PARAMETER_LIMITS.mean.max),
+      [keys.meanY]: clamp(nextCenterPoint.y, PARAMETER_LIMITS.mean.min, PARAMETER_LIMITS.mean.max),
+    }));
+  }
+
+  function handle2DAxisDrag(distribution, axis, dragPoint) {
+    const keys = DISTRIBUTION_KEYS[distribution];
+
+    setParameters((previous) => {
+      const meanPoint = {
+        x: previous[keys.meanX],
+        y: previous[keys.meanY],
+      };
+      const currentCovariance = buildCovarianceFromParameters(
+        previous[keys.varianceX],
+        previous[keys.varianceY],
+        previous[keys.correlation],
+      );
+      const nextCovariance =
+        axis === 'major'
+          ? updateMajorAxisCovariance(currentCovariance, meanPoint, dragPoint)
+          : updateMinorAxisCovariance(currentCovariance, meanPoint, dragPoint);
+      const nextValues = covarianceToParameterValues(nextCovariance);
+
+      return {
+        ...previous,
+        [keys.varianceX]: nextValues.varianceX,
+        [keys.varianceY]: nextValues.varianceY,
+        [keys.correlation]: nextValues.correlation,
+      };
+    });
+  }
 
   const is2D = analysisMode === '2d';
   let lede;
@@ -253,7 +478,11 @@ export default function App() {
           <div className="panel-header">
             <div>
               <h2>Category densities</h2>
-              <p>Kernel density estimates for two phonological categories with shared overlap shading.</p>
+              <p>
+                Kernel density estimates for two phonological categories with shared overlap
+                shading. Drag a center handle to move a category or an edge handle to change its
+                spread.
+              </p>
             </div>
             <div className="plot-legend">
               <span className="legend-chip legend-a">Distribution A</span>
@@ -268,6 +497,12 @@ export default function App() {
             overlap={overlap}
             meanA={parameters.meanA}
             meanB={parameters.meanB}
+            varianceA={parameters.varianceA}
+            varianceB={parameters.varianceB}
+            onDragMeanA={(value) => handle1DCenterDrag('A', value)}
+            onDragMeanB={(value) => handle1DCenterDrag('B', value)}
+            onDragVarianceA={(value) => handle1DEdgeDrag('A', value)}
+            onDragVarianceB={(value) => handle1DEdgeDrag('B', value)}
           />
         </div>
 
@@ -307,10 +542,24 @@ export default function App() {
       parameters.correlationB,
       parameters.sampleSize,
     );
-    const meanA = meanPoint2D(samplesA);
-    const meanB = meanPoint2D(samplesB);
-    const covarianceA = covarianceMatrix2D(samplesA);
-    const covarianceB = covarianceMatrix2D(samplesB);
+    const meanA = {
+      x: parameters.meanA,
+      y: parameters.meanAY,
+    };
+    const meanB = {
+      x: parameters.meanB,
+      y: parameters.meanBY,
+    };
+    const covarianceA = buildCovarianceFromParameters(
+      parameters.varianceA,
+      parameters.varianceAY,
+      parameters.correlationA,
+    );
+    const covarianceB = buildCovarianceFromParameters(
+      parameters.varianceB,
+      parameters.varianceBY,
+      parameters.correlationB,
+    );
     const mixtureSummary = computeMixtureSummary2D(samplesA, samplesB);
     const evaluationPoints = [...samplesA, ...samplesB];
     const probabilityA = normalizeDiscreteMass(
@@ -453,7 +702,10 @@ export default function App() {
           <div className="panel-header">
             <div>
               <h2>Vowel-space ellipses</h2>
-              <p>Deterministic bivariate tokens with 95% covariance ellipses and centroid markers.</p>
+              <p>
+                Deterministic bivariate tokens with 95% covariance ellipses and centroid markers.
+                Drag a centroid to move the category or drag an ellipse-edge handle to reshape it.
+              </p>
             </div>
             <div className="plot-legend">
               <span className="legend-chip legend-a">Distribution A</span>
@@ -468,6 +720,12 @@ export default function App() {
             meanB={meanB}
             covarianceA={covarianceA}
             covarianceB={covarianceB}
+            onDragCenterA={(point) => handle2DCenterDrag('A', point)}
+            onDragCenterB={(point) => handle2DCenterDrag('B', point)}
+            onDragMajorA={(point) => handle2DAxisDrag('A', 'major', point)}
+            onDragMajorB={(point) => handle2DAxisDrag('B', 'major', point)}
+            onDragMinorA={(point) => handle2DAxisDrag('A', 'minor', point)}
+            onDragMinorB={(point) => handle2DAxisDrag('B', 'minor', point)}
           />
         </div>
 

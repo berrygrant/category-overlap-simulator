@@ -428,6 +428,32 @@ input[type='range'] {
   height: auto;
 }
 
+.interactive-handle {
+  pointer-events: all;
+  filter: drop-shadow(0 3px 8px rgba(31, 41, 38, 0.16));
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.interactive-handle:hover {
+  filter: drop-shadow(0 5px 12px rgba(31, 41, 38, 0.22));
+}
+
+.interactive-handle:active {
+  opacity: 0.88;
+}
+
+.interactive-handle-center {
+  stroke-dasharray: none;
+}
+
+.interactive-handle-edge {
+  stroke-dasharray: 2 1;
+}
+
+.axis-guide {
+  pointer-events: none;
+}
+
 @media (max-width: 980px) {
   .hero,
   .dashboard {
