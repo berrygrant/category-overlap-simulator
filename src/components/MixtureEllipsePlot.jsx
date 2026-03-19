@@ -58,6 +58,17 @@ export default function MixtureEllipsePlot({
     const transition = svg.transition().duration(320).ease(d3.easeCubicOut);
     const root = svg.selectAll('.mixture-ellipse-root').data([null]).join('g').attr('class', 'mixture-ellipse-root');
 
+    root
+      .selectAll('.plot-backdrop')
+      .data([null])
+      .join('rect')
+      .attr('class', 'plot-backdrop')
+      .attr('x', 0)
+      .attr('y', 0)
+      .attr('width', WIDTH)
+      .attr('height', HEIGHT)
+      .attr('fill', '#fffdf8');
+
     const xAxis = root
       .selectAll('.x-axis')
       .data([null])
@@ -88,7 +99,7 @@ export default function MixtureEllipsePlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('F2-like dimension');
+      .text('Acoustic cue 1');
 
     root
       .selectAll('.y-label')
@@ -100,7 +111,7 @@ export default function MixtureEllipsePlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('F1-like dimension');
+      .text('Acoustic cue 2');
 
     const ellipseLineGenerator = d3
       .line()
@@ -215,7 +226,7 @@ export default function MixtureEllipsePlot({
         className="plot-svg"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label="Mixture covariance ellipse with reference ellipses for the two vowel categories"
+        aria-label="Prevalence-weighted summary contour with reference contours for the current two-cue simulation"
       />
     </div>
   );

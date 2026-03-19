@@ -11,10 +11,9 @@ export default function ComparisonPanel({ rows }) {
     <section className="panel comparison-panel">
       <div className="panel-header">
         <div>
-          <h2>Comparative analysis</h2>
+          <h2>Current simulation state</h2>
           <p>
-            Side-by-side view of information-theoretic and classical metrics for the same two
-            category distributions.
+            Relative bar view of several summaries for the same modeled category distributions.
           </p>
         </div>
       </div>
@@ -44,9 +43,9 @@ export default function ComparisonPanel({ rows }) {
       </div>
 
       <p className="panel-footnote">
-        The bars use monotonic rescaling so unlike metrics can be compared within the current
-        view. They preserve ordering, not shared units. Definitions and metric families are shown
-        in the Metrics panel.
+        The bars use monotonic rescaling so unlike summaries can be compared within the current
+        view. They preserve ordering, not shared units. Bayes-optimal accuracy also depends on
+        the current category prevalences.
       </p>
     </section>
   );

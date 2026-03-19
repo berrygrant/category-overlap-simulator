@@ -56,6 +56,17 @@ export default function MixturePlot({ grid, mixture, densityA, densityB }) {
     const transition = svg.transition().duration(320).ease(d3.easeCubicOut);
     const root = svg.selectAll('.mixture-root').data([null]).join('g').attr('class', 'mixture-root');
 
+    root
+      .selectAll('.plot-backdrop')
+      .data([null])
+      .join('rect')
+      .attr('class', 'plot-backdrop')
+      .attr('x', 0)
+      .attr('y', 0)
+      .attr('width', WIDTH)
+      .attr('height', HEIGHT)
+      .attr('fill', '#fffdf8');
+
     const xAxis = root
       .selectAll('.x-axis')
       .data([null])
@@ -74,6 +85,31 @@ export default function MixturePlot({ grid, mixture, densityA, densityB }) {
 
     styleAxis(xAxis);
     styleAxis(yAxis);
+
+    root
+      .selectAll('.x-label')
+      .data([null])
+      .join('text')
+      .attr('class', 'x-label')
+      .attr('x', MARGIN.left + plottingWidth / 2)
+      .attr('y', HEIGHT - 8)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#5b6b69')
+      .attr('font-size', 12)
+      .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
+      .text('Acoustic cue value');
+
+    root
+      .selectAll('.y-label')
+      .data([null])
+      .join('text')
+      .attr('class', 'y-label')
+      .attr('transform', `translate(18, ${MARGIN.top + plottingHeight / 2}) rotate(-90)`)
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#5b6b69')
+      .attr('font-size', 12)
+      .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
+      .text('Probability density');
 
     const lineGenerator = d3
       .line()
@@ -142,7 +178,7 @@ export default function MixturePlot({ grid, mixture, densityA, densityB }) {
         className="plot-svg"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label="Mixture distribution for the two phonological categories"
+        aria-label="Prevalence-weighted total density for the current simulation"
       />
     </div>
   );

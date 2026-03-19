@@ -123,6 +123,46 @@ export function generateGaussianSample(mean, variance, sampleSize) {
   });
 }
 
+export function createSeededRng(seed) {
+  let state = seed >>> 0;
+
+  return function nextRandom() {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function nextGaussianPair(rng) {
+  const u1 = Math.max(rng(), 1e-12);
+  const u2 = rng();
+  const magnitude = Math.sqrt(-2 * Math.log(u1));
+  const angle = 2 * Math.PI * u2;
+
+  return {
+    z1: magnitude * Math.cos(angle),
+    z2: magnitude * Math.sin(angle),
+  };
+}
+
+export function generateGaussianSampleRandom(mean, variance, sampleSize, rng) {
+  const safeVariance = Math.max(variance, 1e-6);
+  const sd = Math.sqrt(safeVariance);
+  const samples = [];
+
+  while (samples.length < sampleSize) {
+    const { z1 } = nextGaussianPair(rng);
+    samples.push(mean + sd * z1);
+
+    if (samples.length < sampleSize) {
+      samples.push(mean - sd * z1);
+    }
+  }
+
+  return samples;
+}
+
 export function generateBivariateGaussianSample(
   meanX,
   meanY,
@@ -137,16 +177,22 @@ export function generateBivariateGaussianSample(
   const sdX = Math.sqrt(safeVarianceX);
   const sdY = Math.sqrt(safeVarianceY);
   const sharedScale = Math.sqrt(1 - safeCorrelation ** 2);
+  const latentPairs = [];
+  const pairCount = Math.ceil(sampleSize / 2);
 
-  const latentPairs = Array.from({ length: sampleSize }, (_, index) => {
+  for (let index = 0; index < pairCount; index += 1) {
     const u1 = Math.min(Math.max(vanDerCorput(index + 1, 2), 1e-12), 1 - 1e-12);
     const u2 = Math.min(Math.max(vanDerCorput(index + 1, 3), 1e-12), 1 - 1e-12);
+    const z1 = inverseNormalCdf(u1);
+    const z2 = inverseNormalCdf(u2);
 
-    return {
-      z1: inverseNormalCdf(u1),
-      z2: inverseNormalCdf(u2),
-    };
-  });
+    latentPairs.push({ z1, z2 });
+
+    if (latentPairs.length < sampleSize) {
+      latentPairs.push({ z1: -z1, z2: -z2 });
+    }
+  }
+
   const z1Values = latentPairs.map((pair) => pair.z1);
   const z2Values = latentPairs.map((pair) => pair.z2);
   const meanZ1 = meanOf(z1Values);
@@ -163,6 +209,41 @@ export function generateBivariateGaussianSample(
       y: meanY + sdY * (safeCorrelation * normalizedZ1 + sharedScale * normalizedZ2),
     };
   });
+}
+
+export function generateBivariateGaussianSampleRandom(
+  meanX,
+  meanY,
+  varianceX,
+  varianceY,
+  correlation,
+  sampleSize,
+  rng,
+) {
+  const safeVarianceX = Math.max(varianceX, 1e-6);
+  const safeVarianceY = Math.max(varianceY, 1e-6);
+  const safeCorrelation = Math.max(Math.min(correlation, 0.95), -0.95);
+  const sdX = Math.sqrt(safeVarianceX);
+  const sdY = Math.sqrt(safeVarianceY);
+  const sharedScale = Math.sqrt(1 - safeCorrelation ** 2);
+  const samples = [];
+
+  while (samples.length < sampleSize) {
+    const { z1, z2 } = nextGaussianPair(rng);
+    samples.push({
+      x: meanX + sdX * z1,
+      y: meanY + sdY * (safeCorrelation * z1 + sharedScale * z2),
+    });
+
+    if (samples.length < sampleSize) {
+      samples.push({
+        x: meanX - sdX * z1,
+        y: meanY - sdY * (safeCorrelation * z1 + sharedScale * z2),
+      });
+    }
+  }
+
+  return samples;
 }
 
 export function meanPoint2D(points) {
@@ -406,6 +487,13 @@ export function computeDiscreteOverlapCoefficient(probabilityA, probabilityB) {
   );
 }
 
+export function computeBayesErrorDiscrete(probabilityA, probabilityB, priorA, priorB) {
+  return probabilityA.reduce(
+    (total, value, index) => total + Math.min(priorA * value, priorB * probabilityB[index]),
+    0,
+  );
+}
+
 export function computeCohensD(meanA, meanB, varianceA, varianceB) {
   const pooledSd = Math.sqrt(Math.max((varianceA + varianceB) / 2, 1e-6));
   return (meanB - meanA) / pooledSd;
@@ -552,11 +640,33 @@ export function computeBhattacharyyaAffinity2D(samplesA, samplesB, eps = 1e-6) {
   return Math.exp(-computeBhattacharyyaDistance2D(samplesA, samplesB, eps));
 }
 
-export function computeMixtureSummary2D(samplesA, samplesB) {
-  const combinedSamples = [...samplesA, ...samplesB];
+export function computeMixtureSummary2D(samplesA, samplesB, weightA = 0.5, weightB = 0.5) {
+  const totalWeight = Math.max(weightA + weightB, 1e-6);
+  const normalizedWeightA = weightA / totalWeight;
+  const normalizedWeightB = weightB / totalWeight;
+  const meanA = meanPoint2D(samplesA);
+  const meanB = meanPoint2D(samplesB);
+  const covarianceA = covarianceMatrix2D(samplesA);
+  const covarianceB = covarianceMatrix2D(samplesB);
+  const mean = {
+    x: normalizedWeightA * meanA.x + normalizedWeightB * meanB.x,
+    y: normalizedWeightA * meanA.y + normalizedWeightB * meanB.y,
+  };
+  const deltaA = [meanA.x - mean.x, meanA.y - mean.y];
+  const deltaB = [meanB.x - mean.x, meanB.y - mean.y];
+  const covariance = addMatrix2D(
+    scaleMatrix2D(
+      addMatrix2D(covarianceA, outerProduct2D(deltaA)),
+      normalizedWeightA,
+    ),
+    scaleMatrix2D(
+      addMatrix2D(covarianceB, outerProduct2D(deltaB)),
+      normalizedWeightB,
+    ),
+  );
 
   return {
-    mean: meanPoint2D(combinedSamples),
-    covariance: covarianceMatrix2D(combinedSamples),
+    mean,
+    covariance,
   };
 }
