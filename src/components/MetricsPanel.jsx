@@ -47,8 +47,8 @@ export default function MetricsPanel({ sections, description, methodNote }) {
         <div>
           <h2>Metrics</h2>
           <p>
-            Information-theoretic and classical comparison metrics update continuously as the two
-            distributions move or spread apart.
+            Information-theoretic, overlap, and classifier summaries update continuously for the
+            current simulation state.
           </p>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import * as d3 from 'd3';
 import { covarianceEllipsePoints, ellipseAxisVectors } from '../utils/stats.js';
 
@@ -41,33 +41,35 @@ function clampValue(value, minimum, maximum) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
-export default function EllipsePlot({
-  samplesA,
-  samplesB,
-  meanA,
-  meanB,
-  covarianceA,
-  covarianceB,
-  onDragCenterA,
-  onDragCenterB,
-  onDragMajorA,
-  onDragMajorB,
-  onDragMinorA,
-  onDragMinorB,
-}) {
-  const svgRef = useRef(null);
+const EllipsePlot = forwardRef(function EllipsePlot(
+  {
+    meanA,
+    meanB,
+    covarianceA,
+    covarianceB,
+    simulatedTokens,
+    showSimulatedTokens,
+    onDragCenterA,
+    onDragCenterB,
+    onDragMajorA,
+    onDragMajorB,
+    onDragMinorA,
+    onDragMinorB,
+  },
+  ref,
+) {
+  const localRef = useRef(null);
 
   useEffect(() => {
-    const svg = d3.select(svgRef.current);
+    const svg = d3.select(localRef.current);
     const plottingWidth = WIDTH - MARGIN.left - MARGIN.right;
     const plottingHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
     const ellipseA = covarianceEllipsePoints(meanA, covarianceA);
     const ellipseB = covarianceEllipsePoints(meanB, covarianceB);
     const axisA = ellipseAxisVectors(covarianceA);
     const axisB = ellipseAxisVectors(covarianceB);
-    const plottedSamplesA = subsample(samplesA);
-    const plottedSamplesB = subsample(samplesB);
-    const plotPoints = [...plottedSamplesA, ...plottedSamplesB, ...ellipseA, ...ellipseB];
+    const plottedTokens = showSimulatedTokens ? subsample(simulatedTokens) : [];
+    const plotPoints = [...ellipseA, ...ellipseB, ...plottedTokens, meanA, meanB];
     const handleData = [
       {
         key: 'center-a',
@@ -165,6 +167,17 @@ export default function EllipsePlot({
     root.selectAll('*').interrupt();
     const transition = d3.transition().duration(180).ease(d3.easeCubicOut);
 
+    root
+      .selectAll('.plot-backdrop')
+      .data([null])
+      .join('rect')
+      .attr('class', 'plot-backdrop')
+      .attr('x', 0)
+      .attr('y', 0)
+      .attr('width', WIDTH)
+      .attr('height', HEIGHT)
+      .attr('fill', '#fffdf8');
+
     const xAxis = root
       .selectAll('.x-axis')
       .data([null])
@@ -195,7 +208,7 @@ export default function EllipsePlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('F2-like dimension');
+      .text('Acoustic cue 1');
 
     root
       .selectAll('.y-label')
@@ -207,7 +220,7 @@ export default function EllipsePlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('F1-like dimension');
+      .text('Acoustic cue 2');
 
     const ellipseLineGenerator = d3
       .line()
@@ -248,33 +261,11 @@ export default function EllipsePlot({
       .attr('y2', (datum) => yScale(datum.to.y));
 
     root
-      .selectAll('.sample-a')
-      .data(plottedSamplesA)
-      .join('circle')
-      .attr('class', 'sample-a')
-      .attr('r', 2.5)
-      .attr('fill', 'rgba(11, 114, 133, 0.28)')
-      .transition(transition)
-      .attr('cx', (datum) => xScale(datum.x))
-      .attr('cy', (datum) => yScale(datum.y));
-
-    root
-      .selectAll('.sample-b')
-      .data(plottedSamplesB)
-      .join('circle')
-      .attr('class', 'sample-b')
-      .attr('r', 2.5)
-      .attr('fill', 'rgba(198, 93, 58, 0.28)')
-      .transition(transition)
-      .attr('cx', (datum) => xScale(datum.x))
-      .attr('cy', (datum) => yScale(datum.y));
-
-    root
       .selectAll('.ellipse-fill-a')
       .data([ellipseA])
       .join('path')
       .attr('class', 'ellipse-fill-a')
-      .attr('fill', 'rgba(11, 114, 133, 0.16)')
+      .attr('fill', 'rgba(11, 114, 133, 0.08)')
       .attr('stroke', 'none')
       .transition(transition)
       .attr('d', ellipseLineGenerator);
@@ -284,39 +275,69 @@ export default function EllipsePlot({
       .data([ellipseB])
       .join('path')
       .attr('class', 'ellipse-fill-b')
-      .attr('fill', 'rgba(198, 93, 58, 0.16)')
+      .attr('fill', 'rgba(198, 93, 58, 0.08)')
       .attr('stroke', 'none')
       .transition(transition)
       .attr('d', ellipseLineGenerator);
 
     root
-      .selectAll('.ellipse-outline-a')
+      .selectAll('.ellipse-a')
       .data([ellipseA])
       .join('path')
-      .attr('class', 'ellipse-outline-a')
+      .attr('class', 'ellipse-a')
       .attr('fill', 'none')
       .attr('stroke', '#0b7285')
-      .attr('stroke-width', 2.5)
+      .attr('stroke-width', 2.4)
       .transition(transition)
       .attr('d', ellipseLineGenerator);
 
     root
-      .selectAll('.ellipse-outline-b')
+      .selectAll('.ellipse-b')
       .data([ellipseB])
       .join('path')
-      .attr('class', 'ellipse-outline-b')
+      .attr('class', 'ellipse-b')
       .attr('fill', 'none')
       .attr('stroke', '#c65d3a')
-      .attr('stroke-width', 2.5)
+      .attr('stroke-width', 2.4)
       .transition(transition)
       .attr('d', ellipseLineGenerator);
+
+    root
+      .selectAll('.token-2d-a')
+      .data(showSimulatedTokens ? plottedTokens.filter((token) => token.source === 'A') : [])
+      .join('circle')
+      .attr('class', 'token-2d-a')
+      .attr('r', 4)
+      .attr('stroke-width', 1.4)
+      .attr('fill', (datum) => (datum.predicted === 'A' ? '#0b7285' : '#c65d3a'))
+      .attr('stroke', '#0b7285')
+      .attr('opacity', 0.84)
+      .transition(transition)
+      .attr('cx', (datum) => xScale(datum.x))
+      .attr('cy', (datum) => yScale(datum.y));
+
+    root
+      .selectAll('.token-2d-b')
+      .data(showSimulatedTokens ? plottedTokens.filter((token) => token.source === 'B') : [])
+      .join('rect')
+      .attr('class', 'token-2d-b')
+      .attr('width', 7.5)
+      .attr('height', 7.5)
+      .attr('rx', 1.1)
+      .attr('stroke-width', 1.4)
+      .attr('fill', (datum) => (datum.predicted === 'A' ? '#0b7285' : '#c65d3a'))
+      .attr('stroke', '#c65d3a')
+      .attr('opacity', 0.84)
+      .transition(transition)
+      .attr('x', (datum) => xScale(datum.x) - 3.75)
+      .attr('y', (datum) => yScale(datum.y) - 3.75);
 
     root
       .selectAll('.centroid-a')
       .data([meanA])
       .join('circle')
       .attr('class', 'centroid-a')
-      .attr('r', 5)
+      .attr('r', 5.5)
       .attr('fill', '#0b7285')
       .transition(transition)
       .attr('cx', (datum) => xScale(datum.x))
@@ -327,7 +348,7 @@ export default function EllipsePlot({
       .data([meanB])
       .join('circle')
       .attr('class', 'centroid-b')
-      .attr('r', 5)
+      .attr('r', 5.5)
       .attr('fill', '#c65d3a')
       .transition(transition)
       .attr('cx', (datum) => xScale(datum.x))
@@ -371,19 +392,34 @@ export default function EllipsePlot({
     onDragMajorB,
     onDragMinorA,
     onDragMinorB,
-    samplesA,
-    samplesB,
+    showSimulatedTokens,
+    simulatedTokens,
   ]);
+
+  function setRefs(node) {
+    localRef.current = node;
+
+    if (typeof ref === 'function') {
+      ref(node);
+      return;
+    }
+
+    if (ref) {
+      ref.current = node;
+    }
+  }
 
   return (
     <div className="plot-frame">
       <svg
-        ref={svgRef}
+        ref={setRefs}
         className="plot-svg"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label="Bivariate vowel-space plot with covariance ellipses for two distributions"
+        aria-label="Two-cue category view for the current simulation"
       />
     </div>
   );
-}
+});
+
+export default EllipsePlot;

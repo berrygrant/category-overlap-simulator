@@ -59,7 +59,7 @@ select {
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 360px);
   gap: 1.25rem;
   align-items: start;
   padding: 1.5rem;
@@ -68,9 +68,10 @@ select {
 .hero-copy h1 {
   margin: 0.1rem 0 0.5rem;
   font-family: "Fraunces", "Iowan Old Style", "Palatino Linotype", serif;
-  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  font-size: clamp(2.35rem, 4.2vw, 3.7rem);
   line-height: 0.96;
   letter-spacing: -0.05em;
+  white-space: nowrap;
 }
 
 .eyebrow {
@@ -133,6 +134,7 @@ select {
 
 .controls-panel,
 .metrics-panel,
+.context-panel,
 .plots > .panel {
   padding: 1.2rem;
 }
@@ -160,6 +162,7 @@ select {
   flex-wrap: wrap;
   gap: 0.55rem;
   justify-content: flex-end;
+  margin-top: 0.95rem;
 }
 
 .legend-chip {
@@ -198,11 +201,47 @@ select {
   color: var(--accent-mix);
 }
 
+.legend-token {
+  background: rgba(94, 109, 106, 0.12);
+  color: var(--muted);
+}
+
 .mode-toggle {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
   margin-top: 1rem;
+}
+
+.preset-stack {
+  margin-top: 1rem;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.preset-button,
+.secondary-button {
+  border: 1px solid rgba(184, 198, 196, 0.9);
+  border-radius: 14px;
+  padding: 0.68rem 0.8rem;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.preset-button:hover,
+.secondary-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(11, 114, 133, 0.35);
 }
 
 .mode-button {
@@ -286,6 +325,12 @@ input[type='range'] {
 .reset-button:hover {
   opacity: 0.92;
   transform: translateY(-1px);
+}
+
+.control-actions {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1rem;
 }
 
 .panel-footnote,
@@ -511,6 +556,56 @@ input[type='range'] {
   transition: width 320ms ease;
 }
 
+.context-section {
+  margin-top: 1rem;
+}
+
+.context-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.context-list {
+  margin: 0.6rem 0 0;
+  padding-left: 1.15rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.context-list li + li {
+  margin-top: 0.35rem;
+}
+
+.context-disclosure {
+  margin-top: 1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(248, 243, 234, 0.86));
+  border: 1px solid rgba(215, 223, 220, 0.88);
+}
+
+.context-disclosure summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.context-disclosure p {
+  margin: 0.7rem 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.panel-header-wrap {
+  flex-wrap: wrap;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-end;
+}
+
 .plot-svg {
   display: block;
   width: 100%;
@@ -552,6 +647,10 @@ input[type='range'] {
   .plot-legend {
     justify-content: flex-start;
   }
+
+  .hero-copy h1 {
+    white-space: normal;
+  }
 }
 
 @media (max-width: 640px) {
@@ -564,11 +663,16 @@ input[type='range'] {
   .hero,
   .controls-panel,
   .metrics-panel,
+  .context-panel,
   .plots > .panel {
     padding: 1rem;
   }
 
   .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .preset-grid {
     grid-template-columns: 1fr;
   }
 

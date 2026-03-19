@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import * as d3 from 'd3';
 
 const WIDTH = 760;
@@ -40,24 +40,39 @@ function clampValue(value, minimum, maximum) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
-export default function DensityPlot({
-  grid,
-  densityA,
-  densityB,
-  overlap,
-  meanA,
-  meanB,
-  varianceA,
-  varianceB,
-  onDragMeanA,
-  onDragMeanB,
-  onDragVarianceA,
-  onDragVarianceB,
-}) {
-  const svgRef = useRef(null);
+function subsampleTokens(tokens, maxCount = 140) {
+  if (tokens.length <= maxCount) {
+    return tokens;
+  }
+
+  const step = Math.ceil(tokens.length / maxCount);
+  return tokens.filter((_, index) => index % step === 0);
+}
+
+const DensityPlot = forwardRef(function DensityPlot(
+  {
+    grid,
+    densityA,
+    densityB,
+    overlap,
+    decisionBoundaries,
+    meanA,
+    meanB,
+    varianceA,
+    varianceB,
+    simulatedTokens,
+    showSimulatedTokens,
+    onDragMeanA,
+    onDragMeanB,
+    onDragVarianceA,
+    onDragVarianceB,
+  },
+  ref,
+) {
+  const localRef = useRef(null);
 
   useEffect(() => {
-    const svg = d3.select(svgRef.current);
+    const svg = d3.select(localRef.current);
     const plottingWidth = WIDTH - MARGIN.left - MARGIN.right;
     const plottingHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
 
@@ -70,7 +85,7 @@ export default function DensityPlot({
     const maxY = d3.max([...densityA, ...densityB]) ?? 1;
     const yScale = d3
       .scaleLinear()
-      .domain([0, maxY * 1.12])
+      .domain([0, Math.max(maxY * 1.22, 0.2)])
       .nice()
       .range([MARGIN.top + plottingHeight, MARGIN.top]);
 
@@ -126,10 +141,34 @@ export default function DensityPlot({
         anchor: meanB,
       },
     ];
+    const plottedTokens = subsampleTokens(simulatedTokens)
+      .slice()
+      .sort((left, right) => left.x - right.x);
+    const sourceCounts = { A: 0, B: 0 };
+    const tokenDisplayData = plottedTokens.map((token) => {
+      sourceCounts[token.source] += 1;
+
+      return {
+        ...token,
+        rowIndex: token.source === 'A' ? 0 : 1,
+        sourceIndex: sourceCounts[token.source] - 1,
+      };
+    });
 
     const root = svg.selectAll('.density-root').data([null]).join('g').attr('class', 'density-root');
     root.selectAll('*').interrupt();
     const transition = d3.transition().duration(180).ease(d3.easeCubicOut);
+
+    root
+      .selectAll('.plot-backdrop')
+      .data([null])
+      .join('rect')
+      .attr('class', 'plot-backdrop')
+      .attr('x', 0)
+      .attr('y', 0)
+      .attr('width', WIDTH)
+      .attr('height', HEIGHT)
+      .attr('fill', '#fffdf8');
 
     const xAxis = root
       .selectAll('.x-axis')
@@ -161,7 +200,7 @@ export default function DensityPlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('Phonetic dimension');
+      .text('Acoustic cue value');
 
     root
       .selectAll('.y-label')
@@ -173,7 +212,7 @@ export default function DensityPlot({
       .attr('fill', '#5b6b69')
       .attr('font-size', 12)
       .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
-      .text('Density');
+      .text('Probability density');
 
     const lineGenerator = d3
       .line()
@@ -239,6 +278,35 @@ export default function DensityPlot({
       .attr('y1', yScale(0))
       .attr('y2', MARGIN.top);
 
+    root
+      .selectAll('.decision-boundary')
+      .data(decisionBoundaries, (datum) => `${datum}`)
+      .join('line')
+      .attr('class', 'decision-boundary')
+      .attr('stroke', '#8a6b39')
+      .attr('stroke-dasharray', '3 5')
+      .attr('stroke-width', 1.4)
+      .attr('opacity', 0.9)
+      .transition(transition)
+      .attr('x1', (datum) => xScale(datum))
+      .attr('x2', (datum) => xScale(datum))
+      .attr('y1', yScale(0))
+      .attr('y2', MARGIN.top + 10);
+
+    root
+      .selectAll('.decision-boundary-label')
+      .data(decisionBoundaries)
+      .join('text')
+      .attr('class', 'decision-boundary-label')
+      .attr('text-anchor', 'middle')
+      .attr('fill', '#8a6b39')
+      .attr('font-size', 11)
+      .attr('font-family', '"IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif')
+      .transition(transition)
+      .attr('x', (datum) => xScale(datum))
+      .attr('y', MARGIN.top + 8)
+      .text('boundary');
+
     const handleSelection = root
       .selectAll('.interactive-handle')
       .data(handleSeries, (datum) => datum.key)
@@ -269,7 +337,51 @@ export default function DensityPlot({
       .attr('stroke', (datum) => datum.color)
       .attr('cx', (datum) => xScale(datum.x))
       .attr('cy', (datum) => yScale(datum.y));
+
+    const tokenGroup = root
+      .selectAll('.token-layer')
+      .data(showSimulatedTokens ? [tokenDisplayData] : [])
+      .join('g')
+      .attr('class', 'token-layer');
+
+    tokenGroup
+      .selectAll('.token-a')
+      .data((datum) => datum.filter((token) => token.source === 'A'), (datum) => datum.id)
+      .join('circle')
+      .attr('class', 'token-a')
+      .attr('r', 4.25)
+      .attr('stroke-width', 1.5)
+      .attr('fill', (datum) => (datum.predicted === 'A' ? '#0b7285' : '#c65d3a'))
+      .attr('stroke', '#0b7285')
+      .attr('opacity', 0.88)
+      .transition(transition)
+      .attr('cx', (datum) => xScale(datum.x))
+      .attr(
+        'cy',
+        (datum) => yScale(maxY * (0.08 + datum.rowIndex * 0.085 + (datum.sourceIndex % 5) * 0.009)),
+      );
+
+    tokenGroup
+      .selectAll('.token-b')
+      .data((datum) => datum.filter((token) => token.source === 'B'), (datum) => datum.id)
+      .join('rect')
+      .attr('class', 'token-b')
+      .attr('width', 8)
+      .attr('height', 8)
+      .attr('rx', 1.2)
+      .attr('stroke-width', 1.5)
+      .attr('fill', (datum) => (datum.predicted === 'A' ? '#0b7285' : '#c65d3a'))
+      .attr('stroke', '#c65d3a')
+      .attr('opacity', 0.88)
+      .transition(transition)
+      .attr('x', (datum) => xScale(datum.x) - 4)
+      .attr(
+        'y',
+        (datum) =>
+          yScale(maxY * (0.08 + datum.rowIndex * 0.085 + (datum.sourceIndex % 5) * 0.009)) - 4,
+      );
   }, [
+    decisionBoundaries,
     densityA,
     densityB,
     grid,
@@ -280,19 +392,36 @@ export default function DensityPlot({
     onDragVarianceA,
     onDragVarianceB,
     overlap,
+    showSimulatedTokens,
+    simulatedTokens,
     varianceA,
     varianceB,
   ]);
 
+  function setRefs(node) {
+    localRef.current = node;
+
+    if (typeof ref === 'function') {
+      ref(node);
+      return;
+    }
+
+    if (ref) {
+      ref.current = node;
+    }
+  }
+
   return (
     <div className="plot-frame">
       <svg
-        ref={svgRef}
+        ref={setRefs}
         className="plot-svg"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label="Overlayed density curves for two phonological distributions"
+        aria-label="Prevalence-weighted density plot for the current category simulation"
       />
     </div>
   );
-}
+});
+
+export default DensityPlot;
